@@ -1,0 +1,8 @@
+# Python 3.9 (as in Methods)
+numpy
+pandas
+scipy
+matplotlib
+brainsmash
+nibabel
+seaborn

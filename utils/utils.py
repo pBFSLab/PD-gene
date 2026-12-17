@@ -1,0 +1,276 @@
+"""Shared helpers: paths, statistics, plotting, IO and spatial null models."""
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.ticker import MultipleLocator
+import seaborn as sns
+import nibabel as nib
+from scipy import stats
+from scipy.spatial.distance import cdist
+from scipy.spatial.transform import Rotation
+from scipy.optimize import linear_sum_assignment
+from scipy.io import savemat, loadmat
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'results'
+OUT.mkdir(exist_ok=True)
+
+COLORS = {'FC': '#712274', 'CT': '#375637', 'SA': '#bb8632'}
+
+plt.rcParams.update({'font.size': 9, 'axes.spines.top': False,
+                     'axes.spines.right': False, 'pdf.fonttype': 42,
+                     'savefig.dpi': 180})
+
+
+# ---------------------------------------------------------------------------
+# statistics
+# ---------------------------------------------------------------------------
+def calculate_corr_pearson(vec1, vec2):
+    r, p = stats.pearsonr(vec1, vec2)
+    return r, p
+
+
+def calculate_corr_spearman(vec1, vec2):
+    r, p = stats.spearmanr(vec1, vec2)
+    return r, p
+
+
+def _residualize(v, covars):
+    X = np.column_stack([np.ones(len(v))] + [np.asarray(c, float) for c in covars])
+    beta, *_ = np.linalg.lstsq(X, np.asarray(v, float), rcond=None)
+    return np.asarray(v, float) - X @ beta
+
+
+def calculate_partial_corr_pearson(vec1, vec2, vec_covar):
+    """Partial Pearson correlation controlling for one or more covariates."""
+    covars = vec_covar if isinstance(vec_covar, (list, tuple)) else [vec_covar]
+    r, p = stats.pearsonr(_residualize(vec1, covars), _residualize(vec2, covars))
+    return r, p
+
+
+def calculate_partial_corr_spearman(vec1, vec2, vec_covar):
+    """Partial Spearman correlation controlling for one or more covariates."""
+    covars = vec_covar if isinstance(vec_covar, (list, tuple)) else [vec_covar]
+    r, p = stats.spearmanr(_residualize(vec1, covars), _residualize(vec2, covars))
+    return r, p
+
+
+def calculate_ttest_indipendent(vec1, vec2):
+    t, p = stats.ttest_ind(vec1, vec2)
+    return t, p
+
+
+def calculate_ttest_paired(vec1, vec2):
+    t, p = stats.ttest_rel(vec1, vec2)
+    return t, p
+
+
+def calculate_ranksums_twotial(vec1, vec2):
+    t, p = stats.ranksums(vec1, vec2)
+    return t, p
+
+
+def FDR_correction(p_list):
+    return bh(np.asarray(p_list, float))
+
+
+def bh(p):
+    """Benjamini-Hochberg adjusted P values."""
+    p = np.asarray(p)
+    order = np.argsort(p)
+    q = np.empty_like(p, dtype=float)
+    q[order] = np.minimum(1, np.minimum.accumulate((p[order] * len(p) / np.arange(1, len(p) + 1))[::-1])[::-1])
+    return q
+
+
+def sig3(v):
+    """Round to three significant digits."""
+    return float(f'{float(v):.3g}')
+
+
+# ---------------------------------------------------------------------------
+# plotting
+# ---------------------------------------------------------------------------
+def bar_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path,
+             png_name, order_list=None):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, edgecolor='black', errorbar='se',
+                order=order_list, color='#9e9ac8')
+    TK = plt.gca()
+    TK.spines['bottom'].set_linewidth(1.5)
+    TK.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    TK.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=10)
+    plt.xticks(fontsize=10, rotation=-90)
+    plt.tick_params(bottom=False, width=1.5, length=3)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(Path(save_path) / f'bar_{png_name}.png', bbox_inches='tight', dpi=200)
+    plt.close()
+
+
+def box_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path, png_name):
+    plt.figure(figsize=figsize)
+    sns.boxplot(data=data, x=x, y=y, color='#9e9ac8')
+    TK = plt.gca()
+    plt.ylim(y_min, y_max)
+    TK.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.xticks(rotation=-90)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(Path(save_path) / f'box_{png_name}.png', bbox_inches='tight', dpi=200)
+    plt.close()
+
+
+def regress_plot(x, y, color, xlabel, ylabel, save_path, png_name, figsize=(1.6, 1.6)):
+    plt.figure(figsize=figsize)
+    plt.scatter(x, y, s=8, alpha=.65, color=color)
+    coef = np.polyfit(x, y, 1)
+    xx = np.array([np.min(x), np.max(x)])
+    plt.plot(xx, np.polyval(coef, xx), color='black', lw=.8)
+    r, p = stats.pearsonr(x, y)
+    plt.title(f'r = {r:.2f}, P = {p:.2g}', fontsize=7)
+    plt.xlabel(xlabel, fontsize=7)
+    plt.ylabel(ylabel, fontsize=7)
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(Path(save_path) / f'{png_name}.png', bbox_inches='tight', dpi=600)
+    plt.close()
+
+
+def corr_heatmap(data, min_val, max_val, corr_method, alpha=0.05):
+    corr = data.corr(method=corr_method)
+    sns.heatmap(corr, vmin=min_val, vmax=max_val, cmap='coolwarm', annot=True)
+    for i in range(len(corr)):
+        for j in range(len(corr)):
+            if i == j:
+                continue
+            if corr_method == 'pearson':
+                _, p_val = calculate_corr_pearson(data.iloc[:, i], data.iloc[:, j])
+            else:
+                _, p_val = calculate_corr_spearman(data.iloc[:, i], data.iloc[:, j])
+            plt.text(j + 0.5, i + 0.3, "*" if p_val < alpha else "ns",
+                     ha='center', va='center', fontsize=10)
+    return corr
+
+
+# ---------------------------------------------------------------------------
+# IO
+# ---------------------------------------------------------------------------
+def read_txt(txt_file):
+    with open(txt_file, "r", encoding='utf-8') as f:
+        return f.read()
+
+
+def read_txt_line(txt_file):
+    with open(txt_file, "r", encoding='utf-8') as f:
+        return [line.strip('\n') for line in f.readlines()]
+
+
+def load_surface_roi(roi_file):
+    return nib.freesurfer.read_morph_data(roi_file) == 1
+
+
+def save_array_to_mat(arr, name, file_path):
+    savemat(file_path, {name: arr})
+
+
+def load_mat_to_array(file_path, variable_name):
+    return loadmat(file_path)[variable_name]
+
+
+# ---------------------------------------------------------------------------
+# spatial null models
+# ---------------------------------------------------------------------------
+def null_panel(null, observed, null_mean, xlabel, color, bins=40):
+    """Histogram of a null distribution with the observed value marked."""
+    fig = plt.figure(figsize=(1.6, .8))
+    ax = fig.add_axes([.18, .32, .78, .56])
+    ax.hist(null, bins=bins, color='#cfcfcf', edgecolor='#8a8a8a', linewidth=.3)
+    ax.axvline(null_mean, color='#555555', ls='--', lw=.8)
+    ax.axvline(observed, color=color, lw=1.0)
+    ax.set_xlabel(xlabel, fontsize=6)
+    ax.set_yticks([])
+    for side in ('top', 'right'):
+        ax.spines[side].set_visible(False)
+    return ax
+
+
+def spin_mean_test(values, mask, spins):
+    """Mean of a parcel map inside a mask, tested against its spin null."""
+    v = np.asarray(values, float); m = np.asarray(mask, bool); S = np.asarray(spins, int)
+    observed = float(v[m].mean())
+    null = v[S[m, :]].mean(0)
+    p = (np.sum(null >= observed) + 1) / (len(null) + 1)
+    return {'observed': observed, 'null': null, 'null_mean': float(null.mean()), 'Pspin': float(p)}
+
+
+def spin_matrix(sphere, annot, n_rotate=10000, seed=1234):
+    """Spin index for the left-hemisphere parcels (n_parcels x n_rotate).
+
+    sphere : fsaverage6 left sphere surface (FreeSurfer)
+    annot  : Schaefer 2018 500-parcel 7-network annotation on fsaverage6
+    """
+    verts, _ = nib.freesurfer.read_geometry(sphere)
+    labels, _, _ = nib.freesurfer.read_annot(annot)
+    ids = np.unique(labels)
+    ids = ids[ids != 0]
+    coords = np.array([verts[labels == i].mean(0) for i in ids])
+    coords = coords / np.linalg.norm(coords, axis=1, keepdims=True)
+
+    np.random.seed(seed)
+    spins = np.zeros((len(ids), n_rotate), dtype=int)
+    for i in range(n_rotate):
+        rot = Rotation.random(random_state=seed + i).as_matrix()
+        _, col = linear_sum_assignment(cdist(coords @ rot.T, coords))
+        spins[:, i] = col
+    return spins
+
+
+def surrogate_maps(values, dist, n=10000):
+    """BrainSMASH surrogate maps of one cortical map (n_surrogates x n_parcels)."""
+    from brainsmash.mapgen.base import Base
+    return Base(np.asarray(values, float), np.asarray(dist, float))(n=n)
+
+
+def null_maps(method='spin', **kwargs):
+    """Spatial null maps; method is 'spin' (rotation index) or 'brainsmash' (surrogate maps)."""
+    if method == 'spin':
+        return spin_matrix(**kwargs)
+    if method == 'brainsmash':
+        return surrogate_maps(**kwargs)
+    raise ValueError("method must be 'spin' or 'brainsmash'")
+
+def chisq_2x2(a, b, c, d):
+    """Chi-square test on a 2x2 table (counts a b / c d) with Cramer's V."""
+    tab = np.array([[a, b], [c, d]], float)
+    chi2, p, _, _ = stats.chi2_contingency(tab, correction=False)
+    n = tab.sum()
+    return {'chi2': chi2, 'p': p, 'cramers_v': float(np.sqrt(chi2 / n))}
+
+
+def permutation_enrichment(hits, universe, pathway, n_perm=10000, seed=42):
+    """Gene-resampling permutation test for pathway enrichment of a gene list."""
+    rng = np.random.default_rng(seed)
+    u = np.asarray(universe, dtype=object)
+    hit = np.isin(u, np.asarray(hits, dtype=object))
+    path = np.isin(u, np.asarray(pathway, dtype=object))
+    n, m, N = int(hit.sum()), int(path.sum()), len(u)
+    k = int((hit & path).sum())
+    expected = n * m / N if N else np.nan
+    null = np.array([path[rng.choice(N, n, replace=False)].sum() for _ in range(n_perm)])
+    p = (np.sum(null >= k) + 1) / (n_perm + 1)
+    tab = chisq_2x2(k, n - k, m - k, N - m - n + k)
+    return {'list_size': n, 'pathway_size': m, 'overlap': k, 'expected': expected,
+            'fold': k / expected if expected else np.nan, 'P_perm': p,
+            'z': (k - null.mean()) / null.std(), **tab}
+
