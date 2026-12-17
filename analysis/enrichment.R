@@ -13,7 +13,7 @@ OUT_DIR <- "results"
 dir.create(OUT_DIR, showWarnings = FALSE)
 
 lists <- read.csv(GENE_LISTS)
-universe <- readLines(GENE_NAMES)
+universe <- read.csv(GENE_NAMES, header = FALSE)[[1]]
 universe_entrez <- suppressWarnings(
   bitr(universe, fromType = "SYMBOL", toType = "ENTREZID", OrgDb = org.Hs.eg.db)$ENTREZID)
 
