@@ -205,13 +205,18 @@ def null_panel(null, observed, null_mean, xlabel, color, bins=40):
     return ax
 
 
-def spin_mean_test(values, mask, spins):
-    """Mean of a parcel map inside a mask, tested against its spin null."""
-    v = np.asarray(values, float); m = np.asarray(mask, bool); S = np.asarray(spins, int)
+def mask_mean_test(values, mask, null):
+    """Mean of a parcel map inside a mask, tested against spin indices or surrogate maps."""
+    v = np.asarray(values, float); m = np.asarray(mask, bool)
     observed = float(v[m].mean())
-    null = v[S[m, :]].mean(0)
-    p = (np.sum(null >= observed) + 1) / (len(null) + 1)
-    return {'observed': observed, 'null': null, 'null_mean': float(null.mean()), 'Pspin': float(p)}
+    null = np.asarray(null)
+    if np.issubdtype(null.dtype, np.integer):
+        null_values = v[null[m, :]].mean(0)
+    else:
+        null_values = null[:, m].mean(1)
+    p = (np.sum(null_values >= observed) + 1) / (len(null_values) + 1)
+    return {'observed': observed, 'null': null_values,
+            'null_mean': float(null_values.mean()), 'Pspin': float(p)}
 
 
 def spin_matrix(sphere, annot, n_rotate=10000, seed=1234):
@@ -238,8 +243,12 @@ def spin_matrix(sphere, annot, n_rotate=10000, seed=1234):
 
 def surrogate_maps(values, dist, n=10000):
     """BrainSMASH surrogate maps of one cortical map (n_surrogates x n_parcels)."""
+    if isinstance(dist, (str, Path)):
+        dist = pd.read_csv(dist).iloc[:, 1:].to_numpy(float)
+    dist = np.asarray(dist, float)
+    dist = dist[:len(values), :len(values)]
     from brainsmash.mapgen.base import Base
-    return Base(np.asarray(values, float), np.asarray(dist, float))(n=n)
+    return Base(np.asarray(values, float), dist)(n=n)
 
 
 def null_maps(method='spin', **kwargs):

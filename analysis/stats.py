@@ -3,6 +3,9 @@
 # @Time    : 2026/12/17
 # @Func    : stats
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.utils import *
 
 if __name__ == '__main__':
@@ -12,25 +15,28 @@ if __name__ == '__main__':
              'Association': '/path/to/association_cortex_mask.npy',
              'PDRP': '/path/to/mask_final.npy'}
     GENE_NAMES = '/path/to/gene_names.txt'
+    DIST_CSV = '/path/to/distROI_testSym.csv'
     PLS_DIR = '/path/to/pls'
     save_dir = OUT
-    # 1. mask spin test
-    if not SPINS_NPY.exists():
+    # 1. mask null test
+    NULL_METHOD = 'spin'      # 'spin' or 'brainsmash'
+    if NULL_METHOD == 'spin' and not SPINS_NPY.exists():
         spins = null_maps('spin', sphere='/path/to/fsaverage6/surf/lh.sphere',
                           annot='/path/to/lh.Schaefer2018_500Parcels_7Networks_order.annot')
         np.save(SPINS_NPY, spins)
-    spins = np.load(SPINS_NPY).astype(int)
+    spins = np.load(SPINS_NPY).astype(int) if NULL_METHOD == 'spin' else None
 
     stats_data = []
     for mask_name, mask_file in MASKS.items():
         mask = np.load(mask_file).astype(bool)
         for mod in ('FC', 'CT', 'SA'):
             y = pd.read_csv(f'{MAPS_DIR}/PD_{mod}_250.txt', header=None).iloc[:, 0].to_numpy(float)
-            res = spin_mean_test(y, mask, spins)
+            nulls = spins if NULL_METHOD == 'spin' else null_maps('brainsmash', values=y, dist=DIST_CSV)
+            res = mask_mean_test(y, mask, nulls)
             stats_data.append([mask_name, mod, int(mask.sum()),
                                f"{res['observed']:.4f}", f"{res['null_mean']:.4f}", f"{res['Pspin']:.4f}"])
             ax = null_panel(res['null'], res['observed'], res['null_mean'], f'{mod} vs {mask_name}', COLORS[mod])
-            ax.figure.savefig(f'{save_dir}/{mask_name}_{mod}_spin_null.png', dpi=600, bbox_inches='tight')
+            ax.figure.savefig(f'{save_dir}/{mask_name}_{mod}_null.png', dpi=600, bbox_inches='tight')
             plt.close(ax.figure)
     stats_info = pd.DataFrame(data=stats_data,
                               columns=['mask', 'modality', 'n_parcels', 'observed', 'null_mean', 'Pspin'])
@@ -78,9 +84,9 @@ if __name__ == '__main__':
         kegg = urlopen('https://rest.kegg.jp/list/hsa').read().decode().splitlines()
         id2sym = {}
         for line in kegg:
-            if '\t' in line:
-                gid, rest = line.split('\t', 1)
-                id2sym[gid.split(':')[-1]] = rest.split(';')[0].strip()
+            fields = line.split('\t')
+            if len(fields) >= 4:
+                id2sym[fields[0].split(':')[-1]] = fields[3].split(';')[0].split(',')[0].strip()
         entrez = [l.split('\t')[1].split(':')[-1] for l in link if '\t' in l]
         pathway_file.write_text('\n'.join(id2sym[e] for e in entrez if e in id2sym))
     pathway = pathway_file.read_text().splitlines()
