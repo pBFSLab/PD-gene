@@ -116,35 +116,380 @@ def bar_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path,
     plt.close()
 
 
-def box_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path, png_name):
-    plt.figure(figsize=figsize)
-    sns.boxplot(data=data, x=x, y=y, color='#9e9ac8')
-    TK = plt.gca()
+def _savefig(save_path, name, dpi=200):
+    plt.savefig(Path(save_path) / name, bbox_inches='tight', dpi=dpi)
+    plt.close()
+
+
+def regress_plot(xx, yy, x_min, x_max, y_min, y_max, MultipleLocator_x, MultipleLocator_y,
+                 work_dir, png_name):
+    plt.figure(figsize=(5, 5))
+    sns.regplot(x=xx, y=yy, color='black', fit_reg=True, ci=95)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(2.5)
+    ax.spines['left'].set_linewidth(2.5)
     plt.ylim(y_min, y_max)
-    TK.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
-    plt.xticks(rotation=-90)
+    plt.xlim(x_min, x_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    ax.xaxis.set_major_locator(MultipleLocator(MultipleLocator_x))
+    plt.yticks(fontsize=22)
+    plt.xticks(fontsize=22)
+    plt.tick_params(width=2.5, length=8, labelsize=22)
     plt.xlabel(' ')
     plt.ylabel(' ')
     sns.despine()
     plt.tight_layout()
-    plt.savefig(Path(save_path) / f'box_{png_name}.png', bbox_inches='tight', dpi=200)
-    plt.close()
+    _savefig(work_dir, f'scatter_{png_name}.png')
 
 
-def regress_plot(x, y, color, xlabel, ylabel, save_path, png_name, figsize=(1.6, 1.6)):
-    plt.figure(figsize=figsize)
-    plt.scatter(x, y, s=8, alpha=.65, color=color)
-    coef = np.polyfit(x, y, 1)
-    xx = np.array([np.min(x), np.max(x)])
-    plt.plot(xx, np.polyval(coef, xx), color='black', lw=.8)
-    r, p = stats.pearsonr(x, y)
-    plt.title(f'r = {r:.2f}, P = {p:.2g}', fontsize=7)
-    plt.xlabel(xlabel, fontsize=7)
-    plt.ylabel(ylabel, fontsize=7)
+def regress_plot_color(xx, yy, x_min, x_max, y_min, y_max, MultipleLocator_x, MultipleLocator_y,
+                       work_dir, png_name):
+    plt.figure(figsize=(5, 5))
+    sns.regplot(x=xx, y=yy, color='black', fit_reg=True, ci=95, scatter=False)
+    sns.scatterplot(x=xx, y=yy, hue=yy)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(2.5)
+    ax.spines['left'].set_linewidth(2.5)
+    plt.ylim(y_min, y_max)
+    plt.xlim(x_min, x_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    ax.xaxis.set_major_locator(MultipleLocator(MultipleLocator_x))
+    plt.yticks(fontsize=22)
+    plt.xticks(fontsize=22)
+    plt.tick_params(width=2.5, length=8, labelsize=22)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
     sns.despine()
     plt.tight_layout()
-    plt.savefig(Path(save_path) / f'{png_name}.png', bbox_inches='tight', dpi=600)
-    plt.close()
+    _savefig(work_dir, f'scatter_{png_name}.png')
+
+
+def regress_plot_color_custom(xx, yy, x_min, x_max, y_min, y_max, MultipleLocator_x,
+                              MultipleLocator_y, work_dir, png_name):
+    plt.figure(figsize=(5, 5))
+    sns.regplot(x=xx, y=yy, color='black', fit_reg=True, ci=95, scatter=False)
+    sns.scatterplot(x=list(xx)[:10], y=list(yy)[:10], color='orange')
+    sns.scatterplot(x=list(xx)[10:], y=list(yy)[10:], color='green')
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(2.5)
+    ax.spines['left'].set_linewidth(2.5)
+    plt.ylim(y_min, y_max)
+    plt.xlim(x_min, x_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    ax.xaxis.set_major_locator(MultipleLocator(MultipleLocator_x))
+    plt.yticks(fontsize=22)
+    plt.xticks(fontsize=22)
+    plt.tick_params(width=2.5, length=8, labelsize=22)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(work_dir, f'scatter_{png_name}.png')
+
+
+def volin_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path, png_name):
+    plt.figure(figsize=figsize)
+    sns.stripplot(x=x, y=y, data=data, jitter=True, color='black', size=3)
+    sns.violinplot(x=x, y=y, data=data)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=8)
+    plt.xticks(fontsize=8, rotation=-60)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=8)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'volin_{png_name}.png')
+
+
+def volin_plot_hue(data, x, y, hue, y_min, y_max, figsize, MultipleLocator_y, save_path,
+                   png_name):
+    plt.figure(figsize=figsize)
+    sns.boxplot(x=x, y=y, data=data, hue=hue)
+    sns.stripplot(x=x, y=y, data=data, jitter=True, color='black', size=3)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=8)
+    plt.xticks(fontsize=8, rotation=-60)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=8)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'volin_{png_name}.png')
+
+
+def box_plot(data, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path, png_name):
+    plt.figure(figsize=figsize)
+    sns.boxplot(data=data, x=x, y=y)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=10)
+    plt.xticks(fontsize=10, rotation=-60)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=10)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'strip_{png_name}.png')
+
+
+def bar_strip_plot(data, df, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path,
+                   png_name):
+    plt.figure(figsize=figsize)
+    ax = sns.barplot(data=data, x=x, y=y, edgecolor='black', errorbar='se', alpha=0.9)
+    sns.stripplot(data=data, x=x, y=y, edgecolor='black', color='grey', jitter=False)
+    for idx in df.index:
+        ax.plot([0, 1], df.loc[idx, ['OFF', 'ON']], color='black', linewidth=0.5,
+                linestyle='--', zorder=-1)
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_strip_plot_debug(data, df, x, y, y_min, y_max, figsize, MultipleLocator_y, save_path,
+                         png_name):
+    plt.figure(figsize=figsize)
+    ax = sns.barplot(data=data, x=x, y=y, edgecolor='black', errorbar='se', alpha=0.9)
+    sns.stripplot(data=data, x=x, y=y, edgecolor='black', color='grey', jitter=False)
+    for idx in df.index:
+        ax.plot([0, 1], df.loc[idx, ['Pre', 'Post']], color='black', linewidth=0.5,
+                linestyle='--', zorder=-1)
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_horizontal(data, x, y, x_min, x_max, figsize, MultipleLocator_x, save_path,
+                        png_name):
+    data = data.sort_values(by=x, ascending=False)
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, edgecolor='black', errorbar='se')
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.xlim(x_min, x_max)
+    ax.xaxis.set_major_locator(MultipleLocator(MultipleLocator_x))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12)
+    plt.tick_params(bottom=True, left=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_group(data, x, y, hue, y_min, y_max, figsize, MultipleLocator_y, save_path,
+                   png_name):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, hue=hue, edgecolor='black', errorbar='se')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-30)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def _stars(p):
+    if p < 0.001:
+        return '***'
+    if p < 0.01:
+        return '**'
+    if p < 0.05:
+        return '*'
+    if p < 0.1:
+        return '+'
+    return None
+
+
+def bar_plot_group_with_stats(data, x, y, hue, y_min, y_max, figsize, MultipleLocator_y,
+                              save_path, png_name):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, hue=hue, edgecolor='black', errorbar='se')
+    groups = data[hue].unique()
+    for i, roi in enumerate(data[x].unique()):
+        g1 = data[(data[hue] == groups[0]) & (data[x] == roi)][y].values
+        g2 = data[(data[hue] == groups[1]) & (data[x] == roi)][y].values
+        t_stat, p_value = calculate_ttest_indipendent(g1, g2)
+        print(f'{png_name},roi: {roi}, t:{t_stat}, p:{p_value}')
+        star = _stars(p_value)
+        if star:
+            plt.text(i, max(g1.mean(), g2.mean()), star, ha='center', va='bottom', color='#FF0000')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-90)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_group_with_stats_MannWhitneyU(data, x, y, hue, y_min, y_max, figsize,
+                                           MultipleLocator_y, save_path, png_name):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, hue=hue, edgecolor='black', errorbar='se')
+    groups = data[hue].unique()
+    for i, roi in enumerate(data[x].unique()):
+        g1 = data[(data[hue] == groups[0]) & (data[x] == roi)][y].values
+        g2 = data[(data[hue] == groups[1]) & (data[x] == roi)][y].values
+        p_value = stats.mannwhitneyu(g1, g2).pvalue
+        star = _stars(p_value)
+        if star:
+            plt.text(i, max(g1.mean(), g2.mean()), star, ha='center', va='bottom', color='#FF0000')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-90)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_group_with_order(data, x, y, hue, y_min, y_max, figsize, MultipleLocator_y,
+                              save_path, png_name, x_order=None, hue_order=None):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, order=x_order, hue=hue, hue_order=hue_order,
+                edgecolor='black', errorbar='se')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-30)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_group_with_order_with_stats(data, x, y, hue, y_min, y_max, figsize,
+                                         MultipleLocator_y, save_path, png_name, x_order=None,
+                                         hue_order=None):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, order=x_order, hue=hue, hue_order=hue_order,
+                edgecolor='black', errorbar='se')
+    groups = data[hue].unique()
+    rois = x_order if x_order is not None else list(data[x].unique())
+    for i, roi in enumerate(rois):
+        g1 = data[(data[hue] == groups[0]) & (data[x] == roi)][y].values
+        g2 = data[(data[hue] == groups[1]) & (data[x] == roi)][y].values
+        t_stat, p_value = calculate_ttest_indipendent(g1, g2)
+        star = _stars(p_value)
+        if star:
+            plt.text(i, max(g1.mean(), g2.mean()), star, ha='center', va='bottom', color='#FF0000')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-30)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
+
+
+def bar_plot_group_with_order_with_stats_MannWhitneyU(data, x, y, hue, y_min, y_max, figsize,
+                                                      MultipleLocator_y, save_path, png_name,
+                                                      x_order=None, hue_order=None):
+    plt.figure(figsize=figsize)
+    sns.barplot(data=data, x=x, y=y, order=x_order, hue=hue, hue_order=hue_order,
+                edgecolor='black', errorbar='se')
+    groups = data[hue].unique()
+    rois = x_order if x_order is not None else list(data[x].unique())
+    for i, roi in enumerate(rois):
+        g1 = data[(data[hue] == groups[0]) & (data[x] == roi)][y].values
+        g2 = data[(data[hue] == groups[1]) & (data[x] == roi)][y].values
+        p_value = stats.mannwhitneyu(g1, g2).pvalue
+        star = _stars(p_value)
+        if star:
+            plt.text(i, max(g1.mean(), g2.mean()), star, ha='center', va='bottom', color='#FF0000')
+    plt.legend(loc='upper right', frameon=False, fontsize=8)
+    ax = plt.gca()
+    ax.spines['bottom'].set_linewidth(1.5)
+    ax.spines['left'].set_linewidth(1.5)
+    plt.rc('font', family='Arial')
+    plt.ylim(y_min, y_max)
+    ax.yaxis.set_major_locator(MultipleLocator(MultipleLocator_y))
+    plt.yticks(fontsize=12)
+    plt.xticks(fontsize=12, rotation=-30)
+    plt.tick_params(bottom=False, width=1.5, length=3, labelsize=12)
+    plt.xlabel(' ')
+    plt.ylabel(' ')
+    sns.despine()
+    plt.tight_layout()
+    _savefig(save_path, f'bar_{png_name}.png')
 
 
 def corr_heatmap(data, min_val, max_val, corr_method, alpha=0.05):
@@ -166,6 +511,34 @@ def corr_heatmap(data, min_val, max_val, corr_method, alpha=0.05):
 # ---------------------------------------------------------------------------
 # IO
 # ---------------------------------------------------------------------------
+def corr_heatma_v2(data, min_val, max_val, corr_method, alpha=0.05):
+    corr = data.corr(method=corr_method)
+    sns.heatmap(corr, vmin=min_val, vmax=max_val, cmap='coolwarm', annot=True)
+    for i in range(len(corr)):
+        for j in range(len(corr)):
+            if i == j:
+                continue
+            if corr_method == 'pearson':
+                _, p_val = calculate_corr_pearson(data.iloc[:, i], data.iloc[:, j])
+            else:
+                _, p_val = calculate_corr_spearman(data.iloc[:, i], data.iloc[:, j])
+            plt.text(j + 0.5, i + 0.3, '*' if p_val < alpha else 'ns',
+                     ha='center', va='center', fontsize=10)
+    return corr
+
+
+def calculate_partial_corr_custom(vec1, vec2, vec_covar, method='pearson'):
+    covars = vec_covar if isinstance(vec_covar, (list, tuple)) else [vec_covar]
+    r1 = _residualize(vec1, covars)
+    r2 = _residualize(vec2, covars)
+    if method == 'spearman':
+        r, p = calculate_corr_spearman(r1, r2)
+    else:
+        r, p = calculate_corr_pearson(r1, r2)
+    print('custom correlation', r, p)
+    return r, p, r1, r2
+
+
 def read_txt(txt_file):
     with open(txt_file, "r", encoding='utf-8') as f:
         return f.read()
@@ -186,6 +559,15 @@ def save_array_to_mat(arr, name, file_path):
 
 def load_mat_to_array(file_path, variable_name):
     return loadmat(file_path)[variable_name]
+
+
+def save_array_to_mat_v2(arr1, name1, arr2, name2, file_path):
+    savemat(file_path, {name1: arr1, name2: arr2})
+
+
+def load_mat_to_array_v2(file_path, variable_name1, variable_name2):
+    mat_data = loadmat(file_path)
+    return mat_data[variable_name1], mat_data[variable_name2]
 
 
 # ---------------------------------------------------------------------------

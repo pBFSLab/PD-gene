@@ -86,12 +86,13 @@ load(ctd_AHBAM1)                                      # loads 'ctd'
 ctd_AHBAM1 <- ctd
 load(LAKE_CTD)                                        # loads 'ctd_BlueLake2018_FrontalCortexOnly'
 
-run_ewce <- function(ctd, hits, dataset, n_rep = 10000, n_cores = 1) {
+run_ewce <- function(ctd, hits, dataset, key, n_rep = 10000, n_cores = 1) {
   res <- bootstrap_enrichment_test(sct_data = ctd, sctSpecies = "human",
                                    genelistSpecies = "human", hits = hits,
                                    reps = n_rep, annotLevel = 1, no_cores = n_cores)
   out <- res$results
   out$dataset <- dataset
+  out$set <- key
   out
 }
 
@@ -99,9 +100,47 @@ ewce_all <- list()
 for (key in unique(paste(lists$modality, lists$direction))) {
   parts <- strsplit(key, " ")[[1]]
   hits <- lists$gene[lists$modality == parts[1] & lists$direction == parts[2]]
-  ewce_all[[paste("AHBAM1", key)]] <- run_ewce(ctd_AHBAM1, hits, "AHBAM1")
-  ewce_all[[paste("LakeFrontal", key)]] <- run_ewce(ctd_BlueLake2018_FrontalCortexOnly, hits, "LakeFrontal")
+  ewce_all[[paste("AHBAM1", key)]] <- run_ewce(ctd_AHBAM1, hits, "AHBAM1", key)
+  ewce_all[[paste("LakeFrontal", key)]] <- run_ewce(ctd_BlueLake2018_FrontalCortexOnly, hits, "LakeFrontal", key)
 }
 ewce <- do.call(rbind, ewce_all)
 write.csv(ewce, file.path(OUT_DIR, "enrichment_celltype.csv"), row.names = FALSE)
 print(ewce[ewce$q < 0.05, ])
+
+# ---- plots -------------------------------------------------------------------
+suppressPackageStartupMessages(library(ggplot2))
+
+plot_enrich <- function(df, score, label, set, prefix, n = 20) {
+  for (key in unique(df[[set]])) {
+    d <- df[df[[set]] == key, ]
+    d <- head(d[order(d[[score]]), ], n)
+    d$y <- factor(d[[label]], levels = rev(unique(d[[label]])))
+    p <- ggplot(d, aes(x = .data[[score]], y = y)) +
+      geom_bar(stat = "identity") +
+      labs(x = score, y = "", title = key) +
+      theme_classic()
+    ggsave(file.path(OUT_DIR, paste0(prefix, "_", gsub("[^A-Za-z0-9]+", "_", key), ".png")),
+           p, width = 5, height = 4, dpi = 600)
+  }
+}
+
+if (length(kegg_all)) {
+  kegg_plot <- do.call(rbind, kegg_all)
+  kegg_plot$neglog10 <- -log10(kegg_plot$p.adjust)
+  plot_enrich(kegg_plot, "neglog10", "Description", "set", "KEGG")
+}
+if (length(go_all)) {
+  go_plot <- do.call(rbind, go_all)
+  go_plot$neglog10 <- -log10(go_plot$p.adjust)
+  plot_enrich(go_plot, "neglog10", "Description", "set", "GO")
+}
+if (length(hpo_all)) {
+  hpo_plot <- do.call(rbind, hpo_all)
+  hpo_plot$neglog10 <- -log10(hpo_plot$fdr)
+  plot_enrich(hpo_plot, "neglog10", "description", "set", "HPO")
+}
+ewce_sig <- ewce[ewce$q < 0.05, ]
+if (nrow(ewce_sig)) {
+  ewce_sig$group <- paste(ewce_sig$dataset, ewce_sig$set)
+  plot_enrich(ewce_sig, "sd_from_mean", "CellType", "group", "EWCE")
+}
