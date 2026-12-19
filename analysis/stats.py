@@ -14,9 +14,9 @@ if __name__ == '__main__':
     MASKS = {'Primary': '/path/to/primary_cortex_mask.npy',
              'Association': '/path/to/association_cortex_mask.npy',
              'PDRP': '/path/to/mask_final.npy'}
-    GENE_NAMES = '/path/to/gene_names.txt'
+    GENE_NAMES = '/path/to/gene_names.txt'   # AHBA: https://human.brain-map.org; preprocess with https://github.com/BMHLab/AHBAprocessing
     DIST_CSV = '/path/to/distROI_testSym.csv'
-    PLS_DIR = '/path/to/pls'
+    PLS_DIR = '/path/to/pls'                  # PLS: https://doi.org/10.1038/s41467-021-21943-5
     save_dir = OUT
     # 1. mask null test
     NULL_METHOD = 'spin'      # 'spin' or 'brainsmash'

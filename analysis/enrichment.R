@@ -1,6 +1,8 @@
 # KEGG / GO, HPO (STRING v11.5) and cell-type (EWCE) enrichment
 # Run the PLS regression first to obtain the PLS1 gene lists.
 # Inputs: /path/to/gene_lists.csv, /path/to/gene_names.txt
+# AHBA: https://human.brain-map.org, preprocess with https://github.com/BMHLab/AHBAprocessing
+# PLS protocol: Li et al., Nat Commun 12, 1647 (2021), https://doi.org/10.1038/s41467-021-21943-5
 # KEGG release 2024; clusterProfiler 4.0
 suppressPackageStartupMessages({
   library(clusterProfiler)
